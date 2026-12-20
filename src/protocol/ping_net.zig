@@ -27,12 +27,43 @@ pub const ParsedHttpPing = struct {
 };
 
 pub fn parseTcpTarget(target: []const u8) !TcpTarget {
+    // IPv6 with explicit port: [2001:db8::1]:443
+    if (std.mem.startsWith(u8, target, "[")) {
+        const close_idx = std.mem.indexOfScalar(u8, target, ']') orelse {
+            return error.InvalidTcpTarget;
+        };
+
+        if (close_idx <= 1 or
+            close_idx + 2 >= target.len or
+            target[close_idx + 1] != ':')
+        {
+            return error.InvalidTcpTarget;
+        }
+
+        return .{
+            .host = target[1..close_idx],
+            .port = target[close_idx + 2 ..],
+        };
+    }
+
+    // Hostname or IPv4 with explicit port
     if (std.mem.lastIndexOfScalar(u8, target, ':')) |idx| {
-        if (idx != 0 and idx + 1 < target.len and std.mem.indexOfScalar(u8, target[0..idx], ':') == null) {
-            return .{ .host = target[0..idx], .port = target[idx + 1 ..] };
+        if (idx != 0 and
+            idx + 1 < target.len and
+            std.mem.indexOfScalar(u8, target[0..idx], ':') == null)
+        {
+            return .{
+                .host = target[0..idx],
+                .port = target[idx + 1 ..],
+            };
         }
     }
-    return .{ .host = target, .port = "80" };
+
+    // Bare IPv6 or hostname without explicit port
+    return .{
+        .host = target,
+        .port = "80",
+    };
 }
 
 pub fn normalizeHttpTarget(allocator: std.mem.Allocator, target: []const u8) ![]const u8 {
