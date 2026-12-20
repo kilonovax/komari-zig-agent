@@ -16,6 +16,45 @@ test "tcp target parser accepts explicit port" {
     try std.testing.expectEqualStrings("443", parsed.port);
 }
 
+test "tcp target parser accepts bracketed IPv6 with explicit port" {
+    const parsed = try ping.parseTcpTarget(
+        "[2607:9d00:2000:de::9710:ef80]:8022",
+    );
+
+    try std.testing.expectEqualStrings(
+        "2607:9d00:2000:de::9710:ef80",
+        parsed.host,
+    );
+
+    try std.testing.expectEqualStrings("8022", parsed.port);
+}
+
+test "tcp target parser accepts bracketed IPv6 loopback" {
+    const parsed = try ping.parseTcpTarget("[::1]:22");
+
+    try std.testing.expectEqualStrings("::1", parsed.host);
+    try std.testing.expectEqualStrings("22", parsed.port);
+}
+
+test "tcp target parser accepts bare IPv6 with default port" {
+    const parsed = try ping.parseTcpTarget("2607:9d00::1");
+
+    try std.testing.expectEqualStrings("2607:9d00::1", parsed.host);
+    try std.testing.expectEqualStrings("80", parsed.port);
+}
+
+test "tcp target parser rejects malformed bracketed IPv6" {
+    try std.testing.expectError(
+        error.InvalidTcpTarget,
+        ping.parseTcpTarget("[2607:9d00::1"),
+    );
+
+    try std.testing.expectError(
+        error.InvalidTcpTarget,
+        ping.parseTcpTarget("[::1]"),
+    );
+}
+
 test "http target parser adds http scheme" {
     const target = try ping.normalizeHttpTarget(std.testing.allocator, "example.com");
     defer std.testing.allocator.free(target);
